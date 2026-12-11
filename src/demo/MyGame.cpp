@@ -60,11 +60,14 @@ void MyGame::update() {
 void MyGame::render() {
 	gfx->setDrawColor(SDL_COLOR_RED);
 	gfx->drawRect(box);
+	mySystem->drawTest(gfx);
 
 	gfx->setDrawColor(SDL_COLOR_YELLOW);
 	for (auto key : gameKeys)
         if (key->isAlive)
 		    gfx->drawCircle(key->pos, 5);
+
+	
 }
 
 void MyGame::renderUI() {
