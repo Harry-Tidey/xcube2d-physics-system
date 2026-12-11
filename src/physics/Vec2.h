@@ -58,5 +58,5 @@ struct Vec2 {	//struct instead of a class so x and y are public by default
 };
 
 inline Vec2 operator*(float s, const Vec2& v) {// Scalar multiplication operator with scalar on the left, allowing for expressions like 2.0f * v
-	return Vec2(v.x * s, v.y * s);             // because the member operator* only allows v * 2.0f it got annoying enough for me to add this
+	return Vec2(v.x * s, v.y * s);             // because the member operator* only allows v * 2.0f it was annoying enough for me to add this
 }
