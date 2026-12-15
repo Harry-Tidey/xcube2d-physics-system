@@ -6,10 +6,13 @@ struct PointMass {
 	Vec2 oldPosition;
 	Vec2 acceleration;
 
-	bool isPinned = false; // If true, the point mass will not move, regardless of forces applied to it
-
 	float invMass = 1.0f; // Inverse mass, where 0 means infinite mass (unmovable object)
 	float radius = 5.0f; // a sensible visible default for visability
+
+	//bool isPinned = false; old code kept for reporting sake, 
+	bool isPinned() const {// If true, the point mass will not move, regardless of forces applied to it
+		return invMass == 0.0f;
+	}
 
 	PointMass() = default;
 
