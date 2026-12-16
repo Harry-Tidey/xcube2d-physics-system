@@ -1,15 +1,26 @@
 #ifndef __MY_ENGINE_H__
 #define __MY_ENGINE_H__
 
+#pragma once
+
 #include "../EngineCommon.h"
 #include "../GraphicsEngine.h"
+#include "PhysicsWorld.h"
 
 class MyEngineSystem {
 	friend class XCube2Engine;
-	private:
+	private:	
+	PhysicsWorld world; // Physics simulation world
+
+	void initBounds(float width, float height); // Initialize the physics world bounds
+	int addParticle(Vec2 pos, float mass = 1.0f, float radius = 5.0f); // Add a particle to the physics world
+	void step(float dt); // Advance the physics simulation by a time step
+	void debugRender(std::shared_ptr<GraphicsEngine> gfx); // Render debug information as coloured squares
+	
 
 	public:
-		void drawTest(std::shared_ptr<GraphicsEngine> gfx); //a quick test function to draw something on the screen using the graphics engine
+	MyEngineSystem();
+	~MyEngineSystem();
 };
 
 #endif

@@ -1,4 +1,5 @@
 #include "PhysicsWorld.h"
+#include <cmath>
 
 int PhysicsWorld::addParticle(Vec2 pos, float mass, float radius) {
     // Construct the PointMass directly in-place at the back of the vector
@@ -37,8 +38,8 @@ void PhysicsWorld::step(float dt) {
 
         // Report Notes for future forgetful confused harry
         // Verlet Integration
-        // 1. Implicit velocity: Verlet stores no explicit velocity vector; instead,
-        //    velocity is derived from how far the particle moved since the previous tick.
+        // 1. Implicit velocity: Verlet stores no explicit velocity vector instead
+        //    velocity is derived from how far the particle moved since the previous tick
         Vec2 displacement = p.position - p.oldPosition;
 
         // 2. Snapshot current position BEFORE advancing it so next frame can compute displacement
@@ -53,14 +54,19 @@ void PhysicsWorld::step(float dt) {
         // Window-Edge Clamping with Bounce
         // good note for problems I had: Simply clamping p.position leaves p.oldPosition on the wrong side, which keeps
         // (position - oldPosition) pointing into the wall
-        // To bounce, record the incoming step (vy / vx), snap position to the boundary, and place oldPosition
-        // ahead of the new position scaled by 'bounce' so next frame's displacement points inward, boom we have a bounce, in theory at the moment.
+        // To bounce record the incoming step (vy / vx) snap position to the boundary and place oldPosition
+        // ahead of the new position scaled by bounce so next frames displacement points inward. boom we have a bounce, in theory at the moment.
 
         // Floor 
         if (p.position.y > worldHeight - p.radius) {
             float vy = p.position.y - p.oldPosition.y;
             p.position.y = worldHeight - p.radius;
-            p.oldPosition.y = p.position.y + vy * bounce;
+            if (std::abs(vy) < 2.0f * gravity.y * dt *dt) {
+                p.oldPosition.y = p.position.y; // if the particle is moving slowly enough just stop it
+            }
+            else {
+                p.oldPosition.y = p.position.y + vy * bounce;
+            }
         }
         // Ceiling 
         else if (p.position.y < p.radius) {
@@ -83,3 +89,4 @@ void PhysicsWorld::step(float dt) {
         }
     }
 }
+

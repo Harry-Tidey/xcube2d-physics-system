@@ -7,7 +7,7 @@ class PhysicsWorld{ //
     Vec2 gravity = Vec2(0.0f, 980.0f); // Gravity in pixels per second squared (100px = 1 meter)
     float worldWidth = 800.0f; // Width of the world in pixels
     float worldHeight = 600.0f; // Height of the world in pixels
-    float bounce = 0.8f; // how much speed a partical keeps after hit
+    float bounce = 0.5f; // how much speed a partical keeps after hit
     
 public:
     int addParticle(Vec2 pos, float mass = 1.0f, float radius = 5.0f); 
