@@ -56,13 +56,13 @@ void PhysicsWorld::step(float dt) {
         // To bounce, record the incoming step (vy / vx), snap position to the boundary, and place oldPosition
         // ahead of the new position scaled by 'bounce' so next frame's displacement points inward, boom we have a bounce, in theory at the moment.
 
-        // Floor (bottom edge; SDL Y+ points downward)
+        // Floor 
         if (p.position.y > worldHeight - p.radius) {
             float vy = p.position.y - p.oldPosition.y;
             p.position.y = worldHeight - p.radius;
             p.oldPosition.y = p.position.y + vy * bounce;
         }
-        // Ceiling (top edge)
+        // Ceiling 
         else if (p.position.y < p.radius) {
             float vy = p.position.y - p.oldPosition.y;
             p.position.y = p.radius;
