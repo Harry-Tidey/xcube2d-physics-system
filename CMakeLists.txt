@@ -2,7 +2,7 @@ set(CMAKE_VERBOSE_MAKEFILE ON)
 cmake_minimum_required(VERSION 3.6)
 
 # the project name is MyGame, rename as needed
-project(MyGame CXX)
+project(MyGame C CXX)
 
 set(CMAKE_CXX_STANDARD 11)
 

@@ -5,7 +5,7 @@
 
 #include "../EngineCommon.h"
 #include "../GraphicsEngine.h"
-#include "PhysicsWorld.h"
+#include "../../physics/PhysicsWorld.h"
 
 class MyEngineSystem {
 	friend class XCube2Engine;

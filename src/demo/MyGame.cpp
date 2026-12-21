@@ -60,7 +60,7 @@ void MyGame::update() {
 void MyGame::render() {
 	gfx->setDrawColor(SDL_COLOR_RED);
 	gfx->drawRect(box);
-	mySystem->drawTest(gfx);
+	//mySystem->drawTest(gfx); twas a test
 
 	gfx->setDrawColor(SDL_COLOR_YELLOW);
 	for (auto key : gameKeys)
