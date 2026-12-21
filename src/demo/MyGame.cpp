@@ -1,81 +1,40 @@
 #include "MyGame.h"
 
-MyGame::MyGame() : AbstractGame(), score(0), lives(3), numKeys(5), gameWon(false), box(5, 5, 30, 30) {
-	TTF_Font * font = ResourceManager::loadFont("res/fonts/arial.ttf", 72);
-	gfx->useFont(font);
-	gfx->setVerticalSync(true);
-	gfx->getCurrentWindowSize();
+MyGame::MyGame() : AbstractGame() {
+    TTF_Font * font = ResourceManager::loadFont("res/fonts/arial.ttf", 72);
+    gfx->useFont(font);
+    gfx->setVerticalSync(true);
 
-    for (int i = 0; i < numKeys; i++) {
-        std::shared_ptr<GameKey> k = std::make_shared<GameKey>();
-        k->isAlive = true;
-        k->pos = Point2(getRandom(0, 750), getRandom(0, 550));
-        gameKeys.push_back(k);
-    }
+    Dimension2i winSize = gfx->getCurrentWindowSize();
+
+    mySystem->initBounds(static_cast<float>(winSize.w), static_cast<float>(winSize.h));
+
+	mySystem->addParticle(Vec2(400.0f, 300.0f), 0.0f, 8.0f);// Add a static particle
+	mySystem->addParticle(Vec2(500.0f, 440.0f), 1.0f, 6.0f);
+	mySystem->addParticle(Vec2(550.0f, 250.0f), 1.0f, 6.0f);// Add a dynamic particles
+	mySystem->addParticle(Vec2(240.0f, 300.0f), 1.0f, 6.0f);
+	mySystem->addParticle(Vec2(300.0f, 400.0f), 1.0f, 6.0f);
+	mySystem->addParticle(Vec2(140.0f, 100.0f), 1.0f, 6.0f);
+	mySystem->addParticle(Vec2(400.0f, 200.0f), 1.0f, 6.0f);
 }
 
 MyGame::~MyGame() {
-
-}
-
-void MyGame::handleKeyEvents() {
-	int speed = 3;
-
-	if (eventSystem->isPressed(Key::W)) {
-		velocity.y = -speed;
-	}
-
-	if (eventSystem->isPressed(Key::S)) {
-		velocity.y = speed;
-	}
-
-	if (eventSystem->isPressed(Key::A)) {
-		velocity.x = -speed;
-	}
-
-	if (eventSystem->isPressed(Key::D)) {
-		velocity.x = speed;
-	}
-}
-
-void MyGame::update() {
-	box.x += velocity.x;
-	box.y += velocity.y;
-
-	for (auto key : gameKeys) {
-		if (key->isAlive && box.contains(key->pos)) {
-			score += 200;
-			key->isAlive = false;
-			numKeys--;
-		}
-	}
-
-	velocity.x = 0;
-    velocity.y = 0;
-
-	if (numKeys == 0) {
-		gameWon = true;
-	}
-}
-
-void MyGame::render() {
-	gfx->setDrawColor(SDL_COLOR_RED);
-	gfx->drawRect(box);
-	//mySystem->drawTest(gfx); twas a test
-
-	gfx->setDrawColor(SDL_COLOR_YELLOW);
-	for (auto key : gameKeys)
-        if (key->isAlive)
-		    gfx->drawCircle(key->pos, 5);
-
 	
 }
 
-void MyGame::renderUI() {
-	gfx->setDrawColor(SDL_COLOR_AQUA);
-	std::string scoreStr = std::to_string(score);
-	gfx->drawText(scoreStr, 780 - scoreStr.length() * 50, 25);
+void MyGame::handleKeyEvents() {
 
-	if (gameWon)
-		gfx->drawText("YOU WON", 250, 500);
+}
+
+void MyGame::update() {
+	mySystem->step(1.0f / 60.0f); // Step the physics simulation with a fixed time step
+}
+
+void MyGame::render() {
+	//mySystem->drawTest(gfx); twas a test
+	mySystem->debugRender(gfx);
+}
+
+void MyGame::renderUI() {
+
 }
