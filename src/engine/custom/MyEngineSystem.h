@@ -12,13 +12,15 @@ class MyEngineSystem {
 	private:	
 	PhysicsWorld world; // Physics simulation world
 
+	
+
+	public:
+	
 	void initBounds(float width, float height); // Initialize the physics world bounds
 	int addParticle(Vec2 pos, float mass = 1.0f, float radius = 5.0f); // Add a particle to the physics world
 	void step(float dt); // Advance the physics simulation by a time step
 	void debugRender(std::shared_ptr<GraphicsEngine> gfx); // Render debug information as coloured squares
-	
 
-	public:
 	MyEngineSystem();
 	~MyEngineSystem();
 };
