@@ -3,7 +3,8 @@
 
 struct PointMass {
 	Vec2 position;
-	Vec2 oldPosition;
+	Vec2 prevPosition; // previosly oldPosition, renamed for restructure
+	Vec2 velocity; // not used in Verlet integration, but in Symplectic Euler restructure
 	Vec2 acceleration;
 
 	float invMass = 1.0f; // Inverse mass, where 0 means infinite mass (unmovable object)
@@ -17,5 +18,5 @@ struct PointMass {
 	PointMass() = default;
 
 	PointMass(Vec2 pos, float mass = 1.0f, float r = 5.0f)
-		: position(pos), oldPosition(pos), invMass(mass > 0.0f ? 1.0f / mass : 0.0f), radius(r) {}
+		: position(pos), prevPosition(pos), invMass(mass > 0.0f ? 1.0f / mass : 0.0f), radius(r) {}
 };
