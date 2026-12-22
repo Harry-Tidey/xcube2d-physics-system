@@ -8,11 +8,15 @@ class PhysicsWorld { //
     float worldWidth = 800.0f; // Width of the world in pixels
     float worldHeight = 600.0f; // Height of the world in pixels
     float bounce = 0.5f; // how much speed a partical keeps after hit
+	int subSteps = 8; // number of substeps for the physics simulation (part of restructure)
+	float damping = 0.0f; // air resistance
 
 public:
     int addParticle(Vec2 pos, float mass = 1.0f, float radius = 5.0f);
-    void step(float dt); // Verlet tick, edge clamp
+    void step(float dt); // XPBD sub-stepped tick, old Verlet tick, edge clamp
     void clear(); // calls particles.clear for debugging
     void setBounds(float width, float height); // update worldWidth and worldHeight
     const std::vector<PointMass>& getParticles() const;
+    void setSubSteps(int steps);
+    int getSubSteps() const;
 };
