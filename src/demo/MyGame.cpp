@@ -9,13 +9,19 @@ MyGame::MyGame() : AbstractGame() {
 
     mySystem->initBounds(static_cast<float>(winSize.w), static_cast<float>(winSize.h));
 
-	mySystem->addParticle(Vec2(400.0f, 300.0f), 0.0f, 8.0f);// Add a static particle
-	mySystem->addParticle(Vec2(500.0f, 440.0f), 1.0f, 6.0f);
-	mySystem->addParticle(Vec2(550.0f, 250.0f), 1.0f, 6.0f);// Add a dynamic particles
-	mySystem->addParticle(Vec2(240.0f, 300.0f), 1.0f, 6.0f);
-	mySystem->addParticle(Vec2(300.0f, 400.0f), 1.0f, 6.0f);
-	mySystem->addParticle(Vec2(140.0f, 100.0f), 1.0f, 6.0f);
-	mySystem->addParticle(Vec2(400.0f, 200.0f), 1.0f, 6.0f);
+    // Left: rigid 6-link swinging chain (compliance = 0.0f)
+    int prev = mySystem->addParticle(Vec2(250.0f, 120.0f), 0.0f, 7.0f); // Pinned red anchor
+    for (int i = 1; i <= 6; ++i) {
+        int curr = mySystem->addParticle(Vec2(250.0f + i * 40.0f, 120.0f), 1.0f, 5.0f);
+        mySystem->addDistanceConstraint(prev, curr, 0.0f);
+        prev = curr;
+    }
+
+    // Right: stretchy bungee cord (compliance = 0.05f, rest length auto = 80 px)
+    int bungeeTop = mySystem->addParticle(Vec2(580.0f, 120.0f), 0.0f, 7.0f);
+    int bungeeBob = mySystem->addParticle(Vec2(580.0f, 200.0f), 1.0f, 8.0f);
+    mySystem->addDistanceConstraint(bungeeTop, bungeeBob, 0.05f);
+
 }
 
 MyGame::~MyGame() {

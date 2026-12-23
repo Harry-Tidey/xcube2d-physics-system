@@ -17,20 +17,32 @@ void MyEngineSystem::step(float dt) {
 }
 
 void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
-    // Read particles by const reference so we don't copy the vector every frame
-    for (const PointMass& p : world.getParticles()) {
-        // Highlight pinned/static anchor points in red; dynamic particles in white
+    const std::vector<PointMass>& pts = world.getParticles();
+
+    gfx->setDrawColor(SDL_COLOR_AQUA);
+    for (const DistanceConstraint& c : world.getConstraints()) {
+        if (c.broken) continue;
+        Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
+        Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
+        gfx->drawLine(pA, pB);
+    }
+
+    for (const PointMass& p : pts) {
         if (p.isPinned()) {
             gfx->setDrawColor(SDL_COLOR_RED);
-        } else {
+        }
+        else {
             gfx->setDrawColor(SDL_COLOR_WHITE);
         }
 
-        // Convert centre-based physics coordinates into top-left integer pixels for SDL's fillRect
         int x = static_cast<int>(p.position.x - p.radius);
         int y = static_cast<int>(p.position.y - p.radius);
         int size = static_cast<int>(p.radius * 2.0f);
 
         gfx->fillRect(x, y, size, size);
     }
+}
+
+int MyEngineSystem::addDistanceConstraint(int a, int b, float compliance, float restLength) {
+    return world.addDistanceConstraint(a, b, compliance, restLength);
 }

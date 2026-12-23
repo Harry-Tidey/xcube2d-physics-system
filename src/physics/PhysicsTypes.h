@@ -20,3 +20,18 @@ struct PointMass {
 	PointMass(Vec2 pos, float mass = 1.0f, float r = 5.0f)
 		: position(pos), prevPosition(pos), invMass(mass > 0.0f ? 1.0f / mass : 0.0f), radius(r) {}
 };
+
+struct DistanceConstraint {
+	int a = -1;
+	int b = -1;
+	float restLength = 0.0f;
+	float compliance = 0.0f; // 0 = rigidbody, higher = more stretchy (for future self: VERY SENSITIVE, 0.01-0.05 is fine!)
+	float lambda = 0.0f; // Accumulated multiplier, reset each substep
+	bool broken = false; // self explanatory really
+
+	DistanceConstraint() = default;
+
+	DistanceConstraint(int idxA, int idxB, float rest, float comp = 0.0f)
+		: a(idxA), b(idxB), restLength(rest), compliance(comp) {
+	};
+};

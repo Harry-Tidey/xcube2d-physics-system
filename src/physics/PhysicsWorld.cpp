@@ -16,7 +16,28 @@ int PhysicsWorld::addParticle(Vec2 pos, float mass, float radius) {
 
 void PhysicsWorld::clear() {
     // Wipe all particles so test scenes can be cleanly reset fr debigging
+    
+    constraints.clear();
     particles.clear();
+}
+
+int PhysicsWorld::addDistanceConstraint(int a, int b, float compliance, float restLength) {
+    if (a < 0 || b < 0 || a == b ||// kept crashing on second frame so ive added bounds check so bad indices fail safely instead of crashing
+        a >= static_cast<int>(particles.size()) ||
+        b >= static_cast<int>(particles.size())) {
+        return -1;
+    }
+
+    if (restLength < 0.0f) {
+        restLength = (particles[b].position - particles[a].position).length();
+    }
+
+    constraints.emplace_back(a, b, restLength, compliance);
+    return static_cast<int>(constraints.size()) - 1;
+}
+
+const std::vector<DistanceConstraint>& PhysicsWorld::getConstraints() const {
+    return constraints;
 }
 
 void PhysicsWorld::setBounds(float width, float height) {
@@ -53,6 +74,35 @@ void PhysicsWorld::step(float dt) {
 
         }
         //CONSTRAINTS GO HERE
+		//they are now here calm down past me, they are now here
+        for (DistanceConstraint& c : constraints) {
+			if (c.broken) continue; // Skip broken constraints, fyi: i love my discovery of the "if () continue;" line so helpfull
+			c.lambda = 0.0f; // Reset Lagrange multiplier per substep (Müller et al., 2020), took some serious reading to understand this paper btw. who knew this stuff was so complicated
+
+            PointMass& pA = particles[c.a];
+			PointMass& pB = particles[c.b];
+
+            float w1 = pA.invMass;
+			float w2 = pB.invMass;
+			float wSum = w1 + w2;
+            if (wSum <= 0.0f) continue;
+
+            Vec2 delta = pB.position - pA.position;
+            float dist = delta.length();
+            if (dist <= 1e-6f) continue; // dont devide by zero basicaly
+
+            Vec2 n = delta / dist;
+            float C = dist - c.restLength;
+            float alphaTilde = c.compliance / (dtSub * dtSub);
+
+            float deltaLambda = (-C - alphaTilde * c.lambda) / (wSum + alphaTilde);
+            c.lambda += deltaLambda;
+
+            Vec2 correction = n * deltaLambda;
+            pA.position -= w1 * correction;
+            pB.position += w2 * correction; // replaced from w1 because im stupid and broke it with 1 wrong number and it took me FOREVER TO FIND (currently 2:46am)
+        }
+
 
         for (PointMass& p : particles) {
             if (p.isPinned()) continue;
