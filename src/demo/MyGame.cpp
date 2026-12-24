@@ -1,4 +1,5 @@
 #include "MyGame.h"
+#include <iostream>
 
 MyGame::MyGame() : AbstractGame() {
     TTF_Font * font = ResourceManager::loadFont("res/fonts/arial.ttf", 72);
@@ -9,18 +10,27 @@ MyGame::MyGame() : AbstractGame() {
 
     mySystem->initBounds(static_cast<float>(winSize.w), static_cast<float>(winSize.h));
 
-    // Left: rigid 6-link swinging chain (compliance = 0.0f)
-    int prev = mySystem->addParticle(Vec2(250.0f, 120.0f), 0.0f, 7.0f); // Pinned red anchor
-    for (int i = 1; i <= 6; ++i) {
-        int curr = mySystem->addParticle(Vec2(250.0f + i * 40.0f, 120.0f), 1.0f, 5.0f);
-        mySystem->addDistanceConstraint(prev, curr, 0.0f);
-        prev = curr;
-    }
+    // Hook a decoupled break callback — proof that MyGame reacts to snaps without touching physics/
+    mySystem->setOnConstraintBroken([](int idx, float force) {
+        std::cout << "Link #" << idx << " snapped at force " << force << "!\n";
+        });
 
-    // Right: stretchy bungee cord (compliance = 0.05f, rest length auto = 80 px)
-    int bungeeTop = mySystem->addParticle(Vec2(580.0f, 120.0f), 0.0f, 7.0f);
-    int bungeeBob = mySystem->addParticle(Vec2(580.0f, 200.0f), 1.0f, 8.0f);
-    mySystem->addDistanceConstraint(bungeeTop, bungeeBob, 0.05f);
+    // ZONE 1 (Top-Left): Hanging cloth sheet with 2-hop bend skip-links
+    mySystem->createCloth(Vec2(50.0f, 60.0f), 9, 7, 24.0f, 0.0005f, 0.0f);
+
+    // ZONE 2 (Bottom-Left): Breakable rope bridge overloaded by a heavy 8 kg ball
+    // Static weight of 8 kg ball = 8 * 980 = 7840. Shallow sag multiplies bridge tension,
+    // so breakForce = 22000 lets links shift aqua -> yellow -> red before snapping on dynamic load.
+    int bridgeStart = mySystem->createRope(Vec2(80.0f, 410.0f), Vec2(420.0f, 410.0f),
+        10, 0.0005f, 22000.0f, true, true, 0.3f);
+    int midNode = bridgeStart + 5;
+    int heavyBall = mySystem->addParticle(Vec2(250.0f, 435.0f), 8.0f, 12.0f);
+    mySystem->addDistanceConstraint(midNode, heavyBall, 0.0f, 25.0f, 0.0f, true);
+
+    // ZONE 3 (Right): Squishy 3x3 cross-braced soft box dropping onto a tilted ramp -> round bumper
+    mySystem->createSoftBox(Vec2(660.0f, 90.0f), 90.0f, 90.0f, 3, 3, 0.0008f);
+    mySystem->addSegmentCollider(Vec2(760.0f, 220.0f), Vec2(480.0f, 340.0f), 10.0f);
+    mySystem->addCircleCollider(Vec2(480.0f, 470.0f), 34.0f);
 
 }
 
