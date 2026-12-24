@@ -20,7 +20,7 @@ class PhysicsWorld { //
 
     std::function<void(int, float)> onConstraintBroken; // so things can react to broken constrains, game loss / points loss in a generic game
 
-    void resolveCirclePush(Vec2& pos, float particleRadius, const Vec2& pbsCenter, float obsRadius, Vec2& normalSum, int& HITcOUNT) const; // shared by CircleColliser and SegmentCollider
+    void resolveCirclePush(Vec2& pos, float particleRadius, const Vec2& obsCenter, float obsRadius, Vec2& normalSum, int& hitCount) const; // shared by CircleColliser and SegmentCollider
 
 public:
 
@@ -33,7 +33,7 @@ public:
 
     // shape builders
     int createRope(Vec2 start, Vec2 end, int segments, float compliance = 0.0f, float breakForce = 0.0f, bool pinStart = true, bool pinEnd = false, float nodeMass = 1.0f);
-    int createCloth(Vec2 topLeft, int ciols, int rows, float spacing, float compliance = 0.0005f, float breakForce = 0.0f);
+    int createCloth(Vec2 topLeft, int cols, int rows, float spacing, float compliance = 0.0005f, float breakForce = 0.0f);
     int createSoftBox(Vec2 center, float width, float Height, int cols, int rows, float compliance = 0.0008f);
 
     // simControls
@@ -44,7 +44,7 @@ public:
     void setGroundFriction(float friction);
     void setOnConstraintBroken(std::function<void(int, float)> callback);
 
-    //read only for MyEngineSystem
+    // read only for MyEngineSystem
     const std::vector<DistanceConstraint>& getConstraints() const;
     const std::vector<PointMass>& getParticles() const;
     const std::vector<CircleCollider>& getCircles() const;
