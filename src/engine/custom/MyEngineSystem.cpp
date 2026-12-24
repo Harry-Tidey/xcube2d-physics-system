@@ -135,33 +135,31 @@ void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
 		drawWireCircle(gfx, seg.b, seg.thickness, 16);
 	}
 
-	const std::vector<PointMass>& pts = world.getParticles();
-
-	for (const DistanceConstraint& c : world.getConstraints()) {
-		if (c.broken) continue;
-
-		if (c.breakForce > 0.0f) {
-			gfx->setDrawColor(tensionToColor(c.lastForce / c.breakForce));
-		}
-		else {
-			gfx->setDrawColor(SDL_Color{ 0, 220, 255, 255 });
-		}
-
-		Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
-		Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
-		gfx->drawLine(pA, pB);
-	}
-
-	for (const PointMass& p : pts) {
-		gfx->setDrawColor(p.isPinned() ? SDL_COLOR_RED : SDL_COLOR_WHITE);
-		int x = static_cast<int>(p.position.x - p.radius);
-		int y = static_cast<int>(p.position.y - p.radius);
-		int size = static_cast<int>(p.radius * 2.0f);
-		gfx->fillRect(x, y, size, size);
-	}
+	//for (const DistanceConstraint& c : world.getConstraints()) {
+	//	if (c.broken) continue;
+	//
+	//	if (c.breakForce > 0.0f) {
+	//		gfx->setDrawColor(tensionToColor(c.lastForce / c.breakForce));
+	//	}
+	//	else {
+	//		gfx->setDrawColor(SDL_Color{ 0, 220, 255, 255 });
+	//	}
+	//
+	//	Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
+	//	Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
+	//	gfx->drawLine(pA, pB);
+	//}
+	//
+	//for (const PointMass& p : pts) {
+	//	gfx->setDrawColor(p.isPinned() ? SDL_COLOR_RED : SDL_COLOR_WHITE);
+	//	int x = static_cast<int>(p.position.x - p.radius);
+	//	int y = static_cast<int>(p.position.y - p.radius);
+	//	int size = static_cast<int>(p.radius * 2.0f);
+	//	gfx->fillRect(x, y, size, size);
+	//}
 }
 
-int MyEngineSystem::addDistanceConstraint(int a, int b, float compliance, float restLength, float breakForce, bool tensionOnly) {
-    return world.addDistanceConstraint(a, b, compliance, restLength, breakForce, tensionOnly);
-}
+//int MyEngineSystem::addDistanceConstraint(int a, int b, float compliance, float restLength, float breakForce, bool tensionOnly) {
+//    return world.addDistanceConstraint(a, b, compliance, restLength, breakForce, tensionOnly);
+//}
 

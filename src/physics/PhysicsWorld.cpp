@@ -47,6 +47,9 @@ void PhysicsWorld::clear() {
     segments.clear();
 }
 
+void PhysicsWorld::setOnConstraintBroken(std::function<void(int, float)> callback) {onConstraintBroken = std::move(callback);
+}
+
 const std::vector<DistanceConstraint>& PhysicsWorld::getConstraints() const {
     return constraints;
 }
@@ -61,6 +64,12 @@ const std::vector<PointMass>& PhysicsWorld::getParticles() const {
     // Return a const reference so the renderer can read positions without copying the vector every frame
     return particles;
 }
+
+// Read-only access to static circles for MyEngineSystem::debugRender
+const std::vector<CircleCollider>& PhysicsWorld::getCircles() const { return circles; }
+
+// static ramps/segments for MyEngineSystem::debugRender
+const std::vector<SegmentCollider>& PhysicsWorld::getSegments() const { return segments; }
 
 void PhysicsWorld::setSubSteps(int steps) {
     subSteps = steps < 1 ? 1 : steps; // Clamp to >= 1 so dt / subSteps can never divide by zero
@@ -438,5 +447,5 @@ void PhysicsWorld::step(float dt) {
     //        p.oldPosition.x = p.position.x + vx * bounce;
     //    }
     //}
-}
+
 
