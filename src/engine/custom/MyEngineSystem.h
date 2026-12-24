@@ -18,7 +18,21 @@ class MyEngineSystem {
 	
 	void initBounds(float width, float height); // Initialize the physics world bounds
 	int addParticle(Vec2 pos, float mass = 1.0f, float radius = 5.0f); // Add a particle to the physics world
-	int addDistanceConstraint(int a, int b, float compliance = 0.0f, float restLength = -1.0f);
+	int addDistanceConstraint(int a, int b, float compliance = 0.0f, float restLength = -1.0f, float breakForce = 0.0f, bool tensionOnly = false);
+
+	// New collider & shape builder wrappers
+	int addCircleCollider(Vec2 center, float radius);
+	int addSegmentCollider(Vec2 a, Vec2 b, float thickness = 8.0f);
+	int createRope(Vec2 start, Vec2 end, int segments, float compliance = 0.0f,
+		float breakForce = 0.0f, bool pinStart = true, bool pinEnd = false,
+		float nodeMass = 1.0f);
+	int createCloth(Vec2 topLeft, int cols, int rows, float spacing,
+		float compliance = 0.0005f, float breakForce = 0.0f);
+	int createSoftBox(Vec2 center, float width, float height, int cols, int rows,
+		float compliance = 0.0008f);
+
+	void setOnConstraintBroken(std::function<void(int, float)> callback);
+	void clearWorld();
 	void step(float dt); // Advance the physics simulation by a time step
 	void debugRender(std::shared_ptr<GraphicsEngine> gfx); // Render debug information as coloured squares
 	
