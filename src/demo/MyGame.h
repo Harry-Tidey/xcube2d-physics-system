@@ -6,6 +6,8 @@
 
 class MyGame : public AbstractGame {
 	private:
+		// Rebuilds the test scene both at startup and whenever SPACE is pressed
+		void setupScene();
 
 		/* GAMEPLAY */
 
@@ -13,6 +15,11 @@ class MyGame : public AbstractGame {
 		void update();
 		void render();
 		void renderUI();
+		// Previous-frame input state for edge detection (press vs hold vs release)
+		bool wasLeftDown = false;
+		bool wasRightDown = false;
+		bool wasSpaceDown = false;
+		Point2 prevMousePos;
 	public:
         MyGame();
 		~MyGame();

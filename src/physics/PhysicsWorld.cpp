@@ -4,6 +4,26 @@
 // Welcome to the file that made me originally realise i chose a rediculous amount of work for what was meant to be a simple subsystem module. hope you enjoy
 // ----------------------------- MY LAST STAND ---------------------------------
 
+namespace {
+    // 2D scalar cross tells us which side of a line a point lies on
+    // test if two line segments cross each other.
+    float cross2D(Vec2 a, Vec2 b) {
+        return a.x * b.y - a.y * b.x;
+    }
+
+    // Shortest squared distance from point p to line segment AB.
+    float pointToSegmentDistSq(Vec2 p, Vec2 a, Vec2 b) {
+        Vec2 ab = b - a;
+        float abLenSq = ab.lengthSquared();
+        // Project p onto line AB and clamp t
+        float t = (abLenSq > 1e-8f) ? ((p - a).dot(ab) / abLenSq) : 0.0f;
+        if (t < 0.0f) t = 0.0f;
+        else if (t > 1.0f) t = 1.0f;
+        Vec2 closest = a + ab * t;
+        return (p - closest).lengthSquared();
+    }
+}
+
 int PhysicsWorld::addParticle(Vec2 pos, float mass, float radius) {
     // Construct the PointMass directly in-place at the back of the vector
     particles.emplace_back(pos, mass, radius);
@@ -23,8 +43,8 @@ int PhysicsWorld::addDistanceConstraint(int a, int b, float compliance, float re
     if (restLength < 0.0f) {
         restLength = (particles[b].position - particles[a].position).length();
     }
-
-    constraints.emplace_back(a, b, restLength, compliance);
+//BUG old code: constraints.emplace_back(a, b, restLength, compliance);
+    constraints.emplace_back(a, b, restLength, compliance, breakForce, tensionOnly); //funny how missing one thing in smth like this genuinly takes so long to find (so unfuny)
     return static_cast<int>(constraints.size()) - 1;
 }
 
@@ -45,9 +65,16 @@ void PhysicsWorld::clear() {
     particles.clear();
     circles.clear();
     segments.clear();
+
+    draggedIdx = -1; //fixed links stayig connectd to mouse when resetting
 }
 
-void PhysicsWorld::setOnConstraintBroken(std::function<void(int, float)> callback) {onConstraintBroken = std::move(callback);
+void PhysicsWorld::setOnConstraintBroken(std::function<void(int, float)> callback) {
+    onConstraintBroken = std::move(callback);
+}
+
+void PhysicsWorld::setGroundFriction(float friction) { 
+    groundFriction = (friction < 0.0f) ? 0.0f : friction; 
 }
 
 const std::vector<DistanceConstraint>& PhysicsWorld::getConstraints() const {
@@ -219,6 +246,90 @@ void PhysicsWorld::resolveCirclePush(Vec2& pos, float particleRadius, const Vec2
     }
 }
 
+// interactive
+
+// Scans all particles and returns the index of the closest one within maxRadius.
+// Uses squared distances so we skip std::sqrt() on every particle.
+int PhysicsWorld::findNearestParticle(Vec2 pos, float maxRadius, bool dynamicOnly) const {
+    float bestDistSq = maxRadius * maxRadius;
+    int bestIdx = -1;
+
+    for (size_t i = 0; i < particles.size(); ++i) {
+        // By default ignore pinned red anchors so you grab the cloth/rope, not the wall bolts
+        if (dynamicOnly && particles[i].isPinned()) continue;
+
+        float distSq = (particles[i].position - pos).lengthSquared();
+        if (distSq < bestDistSq) {
+            bestDistSq = distSq;
+            bestIdx = static_cast<int>(i);
+        }
+    }
+    return bestIdx;
+}
+
+// Begins pulling particleIndex toward target using the soft XPBD drag constraint
+void PhysicsWorld::startDrag(int particleIndex, Vec2 target) {
+    if (particleIndex < 0 || particleIndex >= static_cast<int>(particles.size())) return;
+    if (particles[particleIndex].isPinned()) return;
+    draggedIdx = particleIndex;
+    dragTarget = target;
+}
+
+// Moves the active grab target to match the mouse cursor each frame
+void PhysicsWorld::updateDrag(Vec2 target) {
+    if (draggedIdx >= 0) {
+        dragTarget = target;
+    }
+}
+
+// Releases the grabbed particle; its current velocity stays intact so you can fling it
+void PhysicsWorld::endDrag() {
+    draggedIdx = -1;
+}
+
+int PhysicsWorld::getDraggedIndex() const { return draggedIdx; }
+Vec2 PhysicsWorld::getDragTarget() const { return dragTarget; }
+
+// Marks any unbroken constraint crossed by mouse path or within hitRadius
+// Does not fire onConstraintBroken so console logs remain overload snaps.
+int PhysicsWorld::cutConstraintsAlongSegment(Vec2 start, Vec2 end, float hitRadius) {
+    int cutCount = 0;
+    Vec2 r = end - start;
+    float hitRadiusSq = hitRadius * hitRadius;
+
+    for (DistanceConstraint& c : constraints) {
+        if (c.broken) continue;
+
+        Vec2 pA = particles[c.a].position;
+        Vec2 pB = particles[c.b].position;
+        Vec2 s = pB - pA;
+        bool hit = false;
+
+        // Does swipe segment cross constraint segment (pA -> pB)
+        // Catches fast mouse swipes even when the cursor skips past the line between frames def didnt forget tis was a thing that was need
+        float denom = cross2D(r, s);
+        if (std::abs(denom) > 1e-6f) {
+            Vec2 diff = pA - start;
+            float t = cross2D(diff, s) / denom; // Position along mouse swipe [0..1]
+            float u = cross2D(diff, r) / denom; // Position along constraint [0..1]
+            if (t >= 0.0f && t <= 1.0f && u >= 0.0f && u <= 1.0f) {
+                hit = true;
+            }
+        }
+
+        // Fallback distance check catches stationary clicks right on a rope/cloth link
+        if (!hit && pointToSegmentDistSq(end, pA, pB) <= hitRadiusSq) {
+            hit = true;
+        }
+
+        if (hit) {
+            c.broken = true; // Tombstone flag preserves all vector indices
+            ++cutCount;
+        }
+    }
+    return cutCount;
+}
+
 //substepped XPBD Loop
 
 void PhysicsWorld::step(float dt) {
@@ -241,11 +352,27 @@ void PhysicsWorld::step(float dt) {
             p.position += p.velocity * dtSub; // Update position based on velocity
         }
 
+        // it uses inverse mass and dragCompliance, it acts like a physical spring instead of teleporting bling.
+        if (draggedIdx >= 0 && draggedIdx < static_cast<int>(particles.size())) {
+            PointMass& grabbed = particles[draggedIdx];
+            if (!grabbed.isPinned()) {
+                Vec2 diff = grabbed.position - dragTarget;
+                float dist = diff.length();
+                if (dist > 1e-6f) {
+                    Vec2 n = diff / dist; // Unit direction from cursor -> particle
+                    float alphaTilde = dragCompliance / (dtSub * dtSub);
+                    // Negative deltaLambda pulls grabbed back toward dragTarget (restLength = 0)
+                    float deltaLambda = -dist / (grabbed.invMass + alphaTilde);
+                    grabbed.position += grabbed.invMass * n * deltaLambda;
+                }
+            }
+        }
+
         //CONSTRAINTS GO HERE
         //they are now here calm down past me, they are now here
         for (size_t i = 0; i < constraints.size(); ++i) { // indexed loop now so we can pass i to onConstraintBroken
             DistanceConstraint& c = constraints[i];
-            if (c.broken) continue; // Skip broken constraints, fyi: i love my discovery of the "if () continue;" line so helpfull
+            if (c.broken) continue; // Skip broken constraints, 
             c.lambda = 0.0f; // Reset Lagrange multiplier per substep (Müller et al., 2020), took some serious reading to understand this paper btw. who knew this stuff was so complicated
 
             PointMass& pA = particles[c.a];
@@ -286,7 +413,8 @@ void PhysicsWorld::step(float dt) {
             pB.position += w2 * correction; // replaced from w1 because im stupid and broke it with 1 wrong number and it took me FOREVER TO FIND (currently 2:46am)
         }
 
-        for (PointMass& p : particles) {
+        for (size_t i = 0; i < particles.size(); ++i) {
+            PointMass& p = particles[i];
             if (p.isPinned()) continue;
 
             Vec2 preClampVel = (p.position - p.prevPosition) / dtSub; // Calculate velocity before clamping
@@ -301,7 +429,7 @@ void PhysicsWorld::step(float dt) {
             }
 
             for (const SegmentCollider& seg : segments) {
-                // Find closest point on segment AB clamped to [0, 1] and just treat it like a circle (free capsule collision)
+                // Find closest point on segment AB clamped to [0, 1] and just treat it like a circle
                 Vec2 ab = seg.b - seg.a;
                 float abLenSq = ab.lengthSquared();
                 float t = (abLenSq > 1e-8f) ? ((p.position - seg.a).dot(ab) / abLenSq) : 0.0f;
@@ -376,7 +504,19 @@ void PhysicsWorld::step(float dt) {
             if (damping > 0.0f) {
                 p.velocity = p.velocity * std::exp(-damping * dtSub); // Apply damping to velocity
             }
-            // i would like to sinceirly apologize for the maths used and agregous ammount of time it took to figure out how to make this work, but it works and that is all that matters
+            // i would like to sinceirly apologize for the maths used and agregous ammount of time it took to figure out how to make this work, but it works and honestly this is a passion project at this point.
+            
+
+
+            if (static_cast<int>(i) == draggedIdx) {
+                p.velocity = p.velocity * std::exp(-dragDamping * dtSub);
+
+                // Cap speed only while held so an accidental huge cursor jump can't launch light cloth off-screen
+                float speedSq = p.velocity.lengthSquared();
+                if (speedSq > dragMaxSpeed * dragMaxSpeed) {
+                    p.velocity = p.velocity * (dragMaxSpeed / std::sqrt(speedSq));
+                }
+            }
         }
     }
 

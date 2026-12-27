@@ -70,6 +70,22 @@ void MyEngineSystem::setOnConstraintBroken(std::function<void(int, float)> callb
 	world.setOnConstraintBroken(std::move(callback));
 }
 void MyEngineSystem::clearWorld() { world.clear(); }
+// Thin pass-throughs so MyGame never includes or mutates PhysicsWorld directly
+int MyEngineSystem::findNearestParticle(Vec2 pos, float maxRadius, bool dynamicOnly) const {
+	return world.findNearestParticle(pos, maxRadius, dynamicOnly);
+}
+void MyEngineSystem::startDrag(int particleIndex, Vec2 target) {
+	world.startDrag(particleIndex, target);
+}
+void MyEngineSystem::updateDrag(Vec2 target) {
+	world.updateDrag(target);
+}
+void MyEngineSystem::endDrag() {
+	world.endDrag();
+}
+int MyEngineSystem::cutConstraintsAlongSegment(Vec2 start, Vec2 end, float hitRadius) {
+	return world.cutConstraintsAlongSegment(start, end, hitRadius);
+}
 
 MyEngineSystem::MyEngineSystem() {}
 
@@ -133,6 +149,17 @@ void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
 			Point2(static_cast<int>(bBot.x), static_cast<int>(bBot.y)));
 		drawWireCircle(gfx, seg.a, seg.thickness, 16);
 		drawWireCircle(gfx, seg.b, seg.thickness, 16);
+	}
+
+	// 5. Draw active mouse grab tether so you can see exactly which node is held and how hard you pull
+	int dragIdx = world.getDraggedIndex();
+	if (dragIdx >= 0 && dragIdx < static_cast<int>(pts.size())) {
+		Vec2 target = world.getDragTarget();
+		gfx->setDrawColor(SDL_COLOR_GREEN);
+		gfx->drawLine(
+			Point2(static_cast<int>(pts[dragIdx].position.x), static_cast<int>(pts[dragIdx].position.y)),
+			Point2(static_cast<int>(target.x), static_cast<int>(target.y))
+		);
 	}
 
 	//for (const DistanceConstraint& c : world.getConstraints()) {

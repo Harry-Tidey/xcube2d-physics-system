@@ -36,7 +36,12 @@ class MyEngineSystem {
 	void step(float dt); // Advance the physics simulation by a time step
 	void debugRender(std::shared_ptr<GraphicsEngine> gfx); // Render debug information as coloured squares
 	
-
+	// Interactive mouse grabbing & cutting wrappers
+	int findNearestParticle(Vec2 pos, float maxRadius = 24.0f, bool dynamicOnly = true) const;
+	void startDrag(int particleIndex, Vec2 target);
+	void updateDrag(Vec2 target);
+	void endDrag();
+	int cutConstraintsAlongSegment(Vec2 start, Vec2 end, float hitRadius = 6.0f);
 
 	MyEngineSystem();
 	~MyEngineSystem();

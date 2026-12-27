@@ -17,8 +17,14 @@ class PhysicsWorld { //
 	int subSteps = 8; // number of substeps for the physics simulation (part of restructure)
 	float damping = 0.1f; // air resistance
     float groundFriction = 2.0f; // I wonder what this does
+    //adding interaction
+    int draggedIdx = -1;            // -1 means nothing is currently grabbed
+    Vec2 dragTarget;                // Current mouse position in world coordinates
+    float dragCompliance = 0.001f;  // Softness of the grab tether (lets bridge ramp yellow, red before snapping)
+    float dragDamping = 15.0f;      // Stops grabbed nodes ringing back and forth under the cursor
+    float dragMaxSpeed = 1500.0f;   // Safety cap px/s so mouse flicks cannot blow up cloth nodes
 
-    std::function<void(int, float)> onConstraintBroken; // so things can react to broken constrains, game loss / points loss in a generic game
+    std::function<void(int, float)> onConstraintBroken; // so things can react to broken constrains, game loss / points loss in any project
 
     void resolveCirclePush(Vec2& pos, float particleRadius, const Vec2& obsCenter, float obsRadius, Vec2& normalSum, int& hitCount) const; // shared by CircleColliser and SegmentCollider
 
@@ -43,6 +49,15 @@ public:
     void setSubSteps(int steps);
     void setGroundFriction(float friction);
     void setOnConstraintBroken(std::function<void(int, float)> callback);
+
+    // interactions
+    int findNearestParticle(Vec2 pos, float maxRadius = 24.0f, bool dynamicOnly = true) const;
+    void startDrag(int particleIndex, Vec2 target);
+    void updateDrag(Vec2 target);
+    void endDrag();
+    int getDraggedIndex() const;
+    Vec2 getDragTarget() const;
+    int cutConstraintsAlongSegment(Vec2 start, Vec2 end, float hitRadius = 6.0f);
 
     // read only for MyEngineSystem
     const std::vector<DistanceConstraint>& getConstraints() const;
