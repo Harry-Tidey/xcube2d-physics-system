@@ -21,8 +21,8 @@ class MyEngineSystem {
 	int addDistanceConstraint(int a, int b, float compliance = 0.0f, float restLength = -1.0f, float breakForce = 0.0f, bool tensionOnly = false);
 
 	// New collider & shape builder wrappers
-	int addCircleCollider(Vec2 center, float radius);
-	int addSegmentCollider(Vec2 a, Vec2 b, float thickness = 8.0f);
+	int addCircleCollider(Vec2 center, float radius, uint32_t collisionLayer = 1u);
+	int addSegmentCollider(Vec2 a, Vec2 b, float thickness = 8.0f, uint32_t collisionLayer = 1u);	
 	int createRope(Vec2 start, Vec2 end, int segments, float compliance = 0.0f,
 		float breakForce = 0.0f, bool pinStart = true, bool pinEnd = false,
 		float nodeMass = 1.0f);
@@ -30,6 +30,18 @@ class MyEngineSystem {
 		float compliance = 0.0005f, float breakForce = 0.0f);
 	int createSoftBox(Vec2 center, float width, float height, int cols, int rows,
 		float compliance = 0.0008f);
+
+	void setSubSteps(int steps);
+	void setGroundFriction(float friction);
+	bool setParticleCollisionFilter(int particleIdx, uint32_t layer, uint32_t mask);
+	bool setConstraintBreakForce(int constraintIdx, float breakForce);
+
+	// Read-only accessors so MyGame can render sprites and HUD telemetry without breaking decoupling
+	const std::vector<PointMass>& getParticles() const;
+	const std::vector<DistanceConstraint>& getConstraints() const;
+	const std::vector<CircleCollider>& getCircles() const;
+	const std::vector<SegmentCollider>& getSegments() const;
+	int getSubSteps() const;
 
 	void setOnConstraintBroken(std::function<void(int, float)> callback);
 	void clearWorld();

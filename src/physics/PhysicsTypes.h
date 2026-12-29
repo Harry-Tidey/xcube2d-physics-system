@@ -1,5 +1,7 @@
 #pragma once
+#include <cstdint>
 #include "Vec2.h"
+
 
 struct PointMass {
 	Vec2 position;
@@ -10,7 +12,10 @@ struct PointMass {
 	float invMass = 1.0f; // Inverse mass, where 0 means infinite mass (unmovable object)
 	float radius = 5.0f; // a sensible visible default for visability
 
-	//bool isPinned = false; old code kept for reporting sake, 
+	uint32_t collisionLayer = 1u; // Bit identifying which layer this particle sits on
+	uint32_t collisionMask = 0xFFFFFFFFu; // Bitmask of collider layers it hits (default: all)
+
+
 	bool isPinned() const {// If true, the point mass will not move, regardless of forces applied to it
 		return invMass == 0.0f;
 	}
@@ -27,13 +32,13 @@ struct DistanceConstraint {
 	int a = -1;
 	int b = -1;
 	float restLength = 0.0f; // taget distance in px
-	float compliance = 0.0f; // 0 = rigidbody, higher = more stretchy (for future self: VERY SENSITIVE, 0.01-0.05 is fine!)
+	float compliance = 0.0f; // 0 = rigidbody, higher = more stretchy
 	float lambda = 0.0f; // Accumulated multiplier, reset each substep
 
 	float breakForce = 0.0f; // Tention before breaking
 	float lastForce = 0.0f; // peak force in last substep (for debug coloring)
 	bool tensionOnly = false; // true = no resistance to compression (like rope), false = like a rod 
-	bool broken = false; // self explanatory really
+	bool broken = false; 
 
 	DistanceConstraint() = default;
 
@@ -47,23 +52,27 @@ struct CircleCollider {
 //member variables
 	Vec2 center;
 	float radius = 20.0f;
+	uint32_t collisionLayer = 1u; // Matched against each particle's collisionMask
 
 	CircleCollider() = default;
 //Constructor Parameters
-	CircleCollider(Vec2 c, float r) 
-		: center(c), radius(r) {}
+	CircleCollider(Vec2 c, float r, uint32_t layer = 1u)
+		: center(c), radius(r), collisionLayer(layer) {
+	}
 };
 
 // immovable line
-// thickness is radius acting like thinkness, ITS A FRAUD
+// thickness is radius acting like thinkness
 struct SegmentCollider {
 //member variables
 	Vec2 a;
 	Vec2 b;
 	float thickness = 8.0f;
+	uint32_t collisionLayer = 1u; // Matched against each particle's collisionMask
 
 	SegmentCollider() = default;
 //Constructor Parameters
-	SegmentCollider(Vec2 start, Vec2 end, float thick = 8.0f)
-		: a(start), b(end), thickness(thick) {}
+	SegmentCollider(Vec2 start, Vec2 end, float thick = 8.0f, uint32_t layer = 1u)
+		: a(start), b(end), thickness(thick), collisionLayer(layer) {
+	}
 };

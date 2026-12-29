@@ -1,8 +1,6 @@
 #include "PhysicsWorld.h"
 #include <cmath>
 // ------------------------------ HARRY TIDEY ----------------------------------
-// Welcome to the file that made me originally realise i chose a rediculous amount of work for what was meant to be a simple subsystem module. hope you enjoy
-// ----------------------------- MY LAST STAND ---------------------------------
 
 namespace {
     // 2D scalar cross tells us which side of a line a point lies on
@@ -44,18 +42,18 @@ int PhysicsWorld::addDistanceConstraint(int a, int b, float compliance, float re
         restLength = (particles[b].position - particles[a].position).length();
     }
 //BUG old code: constraints.emplace_back(a, b, restLength, compliance);
-    constraints.emplace_back(a, b, restLength, compliance, breakForce, tensionOnly); //funny how missing one thing in smth like this genuinly takes so long to find (so unfuny)
+    constraints.emplace_back(a, b, restLength, compliance, breakForce, tensionOnly);
     return static_cast<int>(constraints.size()) - 1;
 }
 
-int PhysicsWorld::addCircleCollider(Vec2 center, float radius) {
-	circles.emplace_back(center, radius);
-	return static_cast<int>(circles.size()) - 1;
+int PhysicsWorld::addCircleCollider(Vec2 center, float radius, uint32_t collisionLayer) {
+    circles.emplace_back(center, radius, collisionLayer);
+    return static_cast<int>(circles.size()) - 1;
 }
 
-int PhysicsWorld::addSegmentCollider(Vec2 a, Vec2 b, float thickness) {
-	segments.emplace_back(a, b, thickness);
-	return static_cast<int>(segments.size()) - 1;
+int PhysicsWorld::addSegmentCollider(Vec2 a, Vec2 b, float thickness, uint32_t collisionLayer) {
+    segments.emplace_back(a, b, thickness, collisionLayer);
+    return static_cast<int>(segments.size()) - 1;
 }
 
 void PhysicsWorld::clear() {
@@ -73,8 +71,9 @@ void PhysicsWorld::setOnConstraintBroken(std::function<void(int, float)> callbac
     onConstraintBroken = std::move(callback);
 }
 
-void PhysicsWorld::setGroundFriction(float friction) { 
-    groundFriction = (friction < 0.0f) ? 0.0f : friction; 
+// Defines the previously missing declaration in PhysicsWorld.h
+void PhysicsWorld::setGroundFriction(float friction) {
+    groundFriction = (friction < 0.0f) ? 0.0f : friction;
 }
 
 const std::vector<DistanceConstraint>& PhysicsWorld::getConstraints() const {
@@ -97,6 +96,23 @@ const std::vector<CircleCollider>& PhysicsWorld::getCircles() const { return cir
 
 // static ramps/segments for MyEngineSystem::debugRender
 const std::vector<SegmentCollider>& PhysicsWorld::getSegments() const { return segments; }
+
+
+
+// Assigns collision layer/mask bitmasks without exposing the internal vector
+bool PhysicsWorld::setParticleCollisionFilter(int particleIdx, uint32_t layer, uint32_t mask) {
+    if (particleIdx < 0 || particleIdx >= static_cast<int>(particles.size())) return false;
+    particles[particleIdx].collisionLayer = layer;
+    particles[particleIdx].collisionMask = mask;
+    return true;
+}
+
+// Lets callers mark any existing constraint as a weak point (negative values clamp to 0 = unbreakable)
+bool PhysicsWorld::setConstraintBreakForce(int constraintIdx, float breakForce) {
+    if (constraintIdx < 0 || constraintIdx >= static_cast<int>(constraints.size())) return false;
+    constraints[constraintIdx].breakForce = (breakForce < 0.0f) ? 0.0f : breakForce;
+    return true;
+}
 
 void PhysicsWorld::setSubSteps(int steps) {
     subSteps = steps < 1 ? 1 : steps; // Clamp to >= 1 so dt / subSteps can never divide by zero
@@ -317,8 +333,9 @@ int PhysicsWorld::cutConstraintsAlongSegment(Vec2 start, Vec2 end, float hitRadi
             }
         }
 
-        // Fallback distance check catches stationary clicks right on a rope/cloth link
-        if (!hit && pointToSegmentDistSq(end, pA, pB) <= hitRadiusSq) {
+        // Fallback distance check catches stationary clicks and collinear swipes starting inside a link
+        if (!hit && (pointToSegmentDistSq(end, pA, pB) <= hitRadiusSq ||
+            pointToSegmentDistSq(start, pA, pB) <= hitRadiusSq)) {
             hit = true;
         }
 
@@ -373,7 +390,7 @@ void PhysicsWorld::step(float dt) {
         for (size_t i = 0; i < constraints.size(); ++i) { // indexed loop now so we can pass i to onConstraintBroken
             DistanceConstraint& c = constraints[i];
             if (c.broken) continue; // Skip broken constraints, 
-            c.lambda = 0.0f; // Reset Lagrange multiplier per substep (Müller et al., 2020), took some serious reading to understand this paper btw. who knew this stuff was so complicated
+            c.lambda = 0.0f; // Reset Lagrange multiplier per substep
 
             PointMass& pA = particles[c.a];
             PointMass& pB = particles[c.b];
@@ -410,7 +427,7 @@ void PhysicsWorld::step(float dt) {
 
             Vec2 correction = n * deltaLambda;
             pA.position -= w1 * correction;
-            pB.position += w2 * correction; // replaced from w1 because im stupid and broke it with 1 wrong number and it took me FOREVER TO FIND (currently 2:46am)
+            pB.position += w2 * correction; 
         }
 
         for (size_t i = 0; i < particles.size(); ++i) {
@@ -424,11 +441,13 @@ void PhysicsWorld::step(float dt) {
             int colliderHits = 0;
 
             for (const CircleCollider& col : circles) {
+                if ((p.collisionMask & col.collisionLayer) == 0u) continue;
                 resolveCirclePush(p.position, p.radius, col.center, col.radius,
                     colliderNormalSum, colliderHits);
             }
 
             for (const SegmentCollider& seg : segments) {
+                if ((p.collisionMask & seg.collisionLayer) == 0u) continue;
                 // Find closest point on segment AB clamped to [0, 1] and just treat it like a circle
                 Vec2 ab = seg.b - seg.a;
                 float abLenSq = ab.lengthSquared();
@@ -486,7 +505,7 @@ void PhysicsWorld::step(float dt) {
 
             if (hitFloor && preClampVel.y > 0.0f) {
                 p.velocity.y = (std::abs(preClampVel.y) < sleepSpeed) ? 0.0f : -preClampVel.y * bounce;
-                //std::abs(preClampVel.y) < 2.0f * gravity.y * dtSub ? p.velocity.y = 0.0f : p.velocity.y = -preClampVel.y * bounce; // i officially hate this line of code but it works
+                
                 if (groundFriction > 0.0f) {
                     p.velocity.x *= std::exp(-groundFriction * dtSub); // floor friction so stuff actually stops sliding
                 }
@@ -504,7 +523,6 @@ void PhysicsWorld::step(float dt) {
             if (damping > 0.0f) {
                 p.velocity = p.velocity * std::exp(-damping * dtSub); // Apply damping to velocity
             }
-            // i would like to sinceirly apologize for the maths used and agregous ammount of time it took to figure out how to make this work, but it works and honestly this is a passion project at this point.
             
 
 
@@ -524,68 +542,3 @@ void PhysicsWorld::step(float dt) {
         p.acceleration = Vec2(0.0f, 0.0f); // Clear per frame acceleration so forces don't build up
     }
 }
-
-
-	// yes im keeping this here commented out because i refuse to delete the original verlet integration code
-	// it was a lot of work and i want to keep it for posterity and the report
-    
-    
-    //// Iterate by reference (&) so we mutate the actual PointMass instances inside the vector
-    //for (PointMass& p : particles) {
-    //    // Static/anchor particles do not integrate or move
-    //    if (p.isPinned()) continue;
-    //
-    //    // Report Notes for future forgetful confused harry
-    //    // Verlet Integration
-    //    // 1. Implicit velocity: Verlet stores no explicit velocity vector instead
-    //    //    velocity is derived from how far the particle moved since the previous tick
-    //    Vec2 displacement = p.position - p.oldPosition;
-    //
-    //    // 2. Snapshot current position BEFORE advancing it so next frame can compute displacement
-    //    p.oldPosition = p.position;
-    //
-    //    // 3. Advance position: x_new = x + (x - x_old) + a * dt^2
-    //    p.position += displacement + (gravity + p.acceleration) * (dt * dt);
-    //
-    //    // 4. Clear per-frame acceleration so forces don't build up
-    //    p.acceleration = Vec2(0.0f, 0.0f);
-    //
-    //    // Window-Edge Clamping with Bounce
-    //    // good note for problems I had: Simply clamping p.position leaves p.oldPosition on the wrong side, which keeps
-    //    // (position - oldPosition) pointing into the wall
-    //    // To bounce record the incoming step (vy / vx) snap position to the boundary and place oldPosition
-    //    // ahead of the new position scaled by bounce so next frames displacement points inward. boom we have a bounce, in theory at the moment.
-    //
-    //    // Floor 
-    //    if (p.position.y > worldHeight - p.radius) {
-    //        float vy = p.position.y - p.oldPosition.y;
-    //        p.position.y = worldHeight - p.radius;
-    //        if (std::abs(vy) < 2.0f * gravity.y * dt *dt) {
-    //            p.oldPosition.y = p.position.y; // if the particle is moving slowly enough just stop it
-    //        }
-    //        else {
-    //            p.oldPosition.y = p.position.y + vy * bounce;
-    //        }
-    //    }
-    //    // Ceiling 
-    //    else if (p.position.y < p.radius) {
-    //        float vy = p.position.y - p.oldPosition.y;
-    //        p.position.y = p.radius;
-    //        p.oldPosition.y = p.position.y + vy * bounce;
-    //    }
-    //
-    //    // Right wall
-    //    if (p.position.x > worldWidth - p.radius) {
-    //        float vx = p.position.x - p.oldPosition.x;
-    //        p.position.x = worldWidth - p.radius;
-    //        p.oldPosition.x = p.position.x + vx * bounce;
-    //    }
-    //    // Left wall
-    //    else if (p.position.x < p.radius) {
-    //        float vx = p.position.x - p.oldPosition.x;
-    //        p.position.x = p.radius;
-    //        p.oldPosition.x = p.position.x + vx * bounce;
-    //    }
-    //}
-
-

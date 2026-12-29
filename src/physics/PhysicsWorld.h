@@ -34,8 +34,8 @@ public:
     int addDistanceConstraint(int a, int b, float compliance = 0.0f, float restLength = -1.0f, float breakForce = 0.0f, bool tensionOnly = false);
 
     // static obsticals
-    int addCircleCollider(Vec2 center, float radius);
-    int addSegmentCollider(Vec2 a, Vec2 b, float thickness = 8.0f);
+    int addCircleCollider(Vec2 center, float radius, uint32_t collisionLayer = 1u);            // line 39 — KEEP
+    int addSegmentCollider(Vec2 a, Vec2 b, float thickness = 8.0f, uint32_t collisionLayer = 1u); // line 40 — KEEP
 
     // shape builders
     int createRope(Vec2 start, Vec2 end, int segments, float compliance = 0.0f, float breakForce = 0.0f, bool pinStart = true, bool pinEnd = false, float nodeMass = 1.0f);
@@ -49,6 +49,10 @@ public:
     void setSubSteps(int steps);
     void setGroundFriction(float friction);
     void setOnConstraintBroken(std::function<void(int, float)> callback);
+    
+    bool setParticleCollisionFilter(int particleIdx, uint32_t layer, uint32_t mask);// Updates a particle's layer and mask bits after creation (returns false if out of range)
+    bool setConstraintBreakForce(int constraintIdx, float breakForce);    // Sets a link's break threshold after creation (0 = unbreakable; returns false if out of range)
+
 
     // interactions
     int findNearestParticle(Vec2 pos, float maxRadius = 24.0f, bool dynamicOnly = true) const;

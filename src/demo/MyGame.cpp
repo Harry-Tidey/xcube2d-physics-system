@@ -25,7 +25,7 @@ void MyGame::setupScene() { // Resets the world and builds the 3-zone showcase s
 
 	// ZONE 3 (Right): Squishy 3x3 cross-braced soft box dropping onto a tilted ramp -> round bumper
 	mySystem->createSoftBox(Vec2(660.0f, 90.0f), 90.0f, 90.0f, 3, 3, 0.0008f);
-	mySystem->addSegmentCollider(Vec2(760.0f, 220.0f), Vec2(480.0f, 340.0f), 10.0f);
+	mySystem->addSegmentCollider(Vec2(760.0f, 220.0f), Vec2(270.0f, 300.0f), 10.0f);
 	mySystem->addCircleCollider(Vec2(480.0f, 470.0f), 34.0f);
 }
 MyGame::MyGame() : AbstractGame() {
@@ -92,7 +92,6 @@ void MyGame::update() {
 }
 
 void MyGame::render() {
-	//mySystem->drawTest(gfx); twas a test
 	mySystem->debugRender(gfx);
 }
 

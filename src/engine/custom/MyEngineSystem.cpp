@@ -48,11 +48,11 @@ int MyEngineSystem::addDistanceConstraint(int a, int b, float compliance, float 
 	float breakForce, bool tensionOnly) {
 	return world.addDistanceConstraint(a, b, compliance, restLength, breakForce, tensionOnly);
 }
-int MyEngineSystem::addCircleCollider(Vec2 center, float radius) {
-	return world.addCircleCollider(center, radius);
+int MyEngineSystem::addCircleCollider(Vec2 center, float radius, uint32_t collisionLayer) {
+	return world.addCircleCollider(center, radius, collisionLayer);
 }
-int MyEngineSystem::addSegmentCollider(Vec2 a, Vec2 b, float thickness) {
-	return world.addSegmentCollider(a, b, thickness);
+int MyEngineSystem::addSegmentCollider(Vec2 a, Vec2 b, float thickness, uint32_t collisionLayer) {
+	return world.addSegmentCollider(a, b, thickness, collisionLayer);
 }
 int MyEngineSystem::createRope(Vec2 start, Vec2 end, int segments, float compliance,
 	float breakForce, bool pinStart, bool pinEnd, float nodeMass) {
@@ -70,6 +70,21 @@ void MyEngineSystem::setOnConstraintBroken(std::function<void(int, float)> callb
 	world.setOnConstraintBroken(std::move(callback));
 }
 void MyEngineSystem::clearWorld() { world.clear(); }
+
+void MyEngineSystem::setSubSteps(int steps) { world.setSubSteps(steps); }
+void MyEngineSystem::setGroundFriction(float friction) { world.setGroundFriction(friction); }
+bool MyEngineSystem::setParticleCollisionFilter(int particleIdx, uint32_t layer, uint32_t mask) {
+	return world.setParticleCollisionFilter(particleIdx, layer, mask);
+}
+bool MyEngineSystem::setConstraintBreakForce(int constraintIdx, float breakForce) {
+	return world.setConstraintBreakForce(constraintIdx, breakForce);
+}
+const std::vector<PointMass>& MyEngineSystem::getParticles() const { return world.getParticles(); }
+const std::vector<DistanceConstraint>& MyEngineSystem::getConstraints() const { return world.getConstraints(); }
+const std::vector<CircleCollider>& MyEngineSystem::getCircles() const { return world.getCircles(); }
+const std::vector<SegmentCollider>& MyEngineSystem::getSegments() const { return world.getSegments(); }
+int MyEngineSystem::getSubSteps() const { return world.getSubSteps(); }
+
 // Thin pass-throughs so MyGame never includes or mutates PhysicsWorld directly
 int MyEngineSystem::findNearestParticle(Vec2 pos, float maxRadius, bool dynamicOnly) const {
 	return world.findNearestParticle(pos, maxRadius, dynamicOnly);
@@ -104,31 +119,10 @@ void MyEngineSystem::step(float dt) {
 }
 
 void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
-    const std::vector<PointMass>& pts = world.getParticles();
+	// Read-only reference to particles so we never copy the vector every frame
+	const std::vector<PointMass>& pts = world.getParticles();
 
-    gfx->setDrawColor(SDL_COLOR_AQUA);
-    for (const DistanceConstraint& c : world.getConstraints()) {
-        if (c.broken) continue;
-        Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
-        Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
-        gfx->drawLine(pA, pB);
-    }
-
-    for (const PointMass& p : pts) {
-        if (p.isPinned()) {
-            gfx->setDrawColor(SDL_COLOR_RED);
-        }
-        else {
-            gfx->setDrawColor(SDL_COLOR_WHITE);
-        }
-
-        int x = static_cast<int>(p.position.x - p.radius);
-        int y = static_cast<int>(p.position.y - p.radius);
-        int size = static_cast<int>(p.radius * 2.0f);
-
-        gfx->fillRect(x, y, size, size);
-    }
-
+	// 1. Static obstacles FIRST (drawn behind dynamic physics so wires & nodes stay clear)
 	gfx->setDrawColor(SDL_Color{ 140, 140, 160, 255 });
 	for (const CircleCollider& col : world.getCircles()) {
 		drawWireCircle(gfx, col.center, col.radius);
@@ -136,7 +130,7 @@ void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
 
 	for (const SegmentCollider& seg : world.getSegments()) {
 		Vec2 dir = (seg.b - seg.a).normalised();
-		Vec2 perp(-dir.y, dir.x); // Rotate direction 90 degrees for edge thickness
+		Vec2 perp(-dir.y, dir.x); // 90-degree normal offsets the two outer rails by thickness
 
 		Vec2 aTop = seg.a + perp * seg.thickness;
 		Vec2 bTop = seg.b + perp * seg.thickness;
@@ -151,7 +145,34 @@ void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
 		drawWireCircle(gfx, seg.b, seg.thickness, 16);
 	}
 
-	// 5. Draw active mouse grab tether so you can see exactly which node is held and how hard you pull
+	// 2. Constraints coloured by peak sub-step load (only breakable links have a [0..1] limit)
+	for (const DistanceConstraint& c : world.getConstraints()) {
+		if (c.broken) continue;
+
+		if (c.breakForce > 0.0f) {
+			// tensionToColor clamps ratio: 0.0 = aqua, 0.5 = yellow, 1.0 = red
+			gfx->setDrawColor(tensionToColor(c.lastForce / c.breakForce));
+		}
+		else {
+			// Unbreakable links (cloth, soft box, ball tether) stay cyan as a visual legend
+			gfx->setDrawColor(SDL_Color{ 0, 220, 255, 255 });
+		}
+
+		Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
+		Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
+		gfx->drawLine(pA, pB);
+	}
+
+	// 3. Particles on top of lines and colliders (red = pinned anchor, white = dynamic)
+	for (const PointMass& p : pts) {
+		gfx->setDrawColor(p.isPinned() ? SDL_COLOR_RED : SDL_COLOR_WHITE);
+		int x = static_cast<int>(p.position.x - p.radius);
+		int y = static_cast<int>(p.position.y - p.radius);
+		int size = static_cast<int>(p.radius * 2.0f);
+		gfx->fillRect(x, y, size, size);
+	}
+
+	// 4. Active mouse grab tether drawn last so it is never hidden behind a square
 	int dragIdx = world.getDraggedIndex();
 	if (dragIdx >= 0 && dragIdx < static_cast<int>(pts.size())) {
 		Vec2 target = world.getDragTarget();
@@ -162,31 +183,6 @@ void MyEngineSystem::debugRender(std::shared_ptr<GraphicsEngine> gfx) {
 		);
 	}
 
-	//for (const DistanceConstraint& c : world.getConstraints()) {
-	//	if (c.broken) continue;
-	//
-	//	if (c.breakForce > 0.0f) {
-	//		gfx->setDrawColor(tensionToColor(c.lastForce / c.breakForce));
-	//	}
-	//	else {
-	//		gfx->setDrawColor(SDL_Color{ 0, 220, 255, 255 });
-	//	}
-	//
-	//	Point2 pA(static_cast<int>(pts[c.a].position.x), static_cast<int>(pts[c.a].position.y));
-	//	Point2 pB(static_cast<int>(pts[c.b].position.x), static_cast<int>(pts[c.b].position.y));
-	//	gfx->drawLine(pA, pB);
-	//}
-	//
-	//for (const PointMass& p : pts) {
-	//	gfx->setDrawColor(p.isPinned() ? SDL_COLOR_RED : SDL_COLOR_WHITE);
-	//	int x = static_cast<int>(p.position.x - p.radius);
-	//	int y = static_cast<int>(p.position.y - p.radius);
-	//	int size = static_cast<int>(p.radius * 2.0f);
-	//	gfx->fillRect(x, y, size, size);
-	//}
 }
 
-//int MyEngineSystem::addDistanceConstraint(int a, int b, float compliance, float restLength, float breakForce, bool tensionOnly) {
-//    return world.addDistanceConstraint(a, b, compliance, restLength, breakForce, tensionOnly);
-//}
 
