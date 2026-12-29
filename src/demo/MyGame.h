@@ -5,7 +5,6 @@
 
 
 class MyGame : public AbstractGame {
-	private:
 private:
 	// Rebuilds the active preset scene (called at startup, on SPACE, and on 1/2/3)
 	void setupScene();
